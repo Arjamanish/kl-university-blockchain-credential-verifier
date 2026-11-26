@@ -1,3 +1,4 @@
+
 const { getBlockchainContract } = require('../config/blockchain');
 const { uploadToIPFS } = require('../config/pinata');
 const { computeSHA256 } = require('../utils/crypto');
@@ -43,17 +44,25 @@ async function issueCredential(req, res) {
     } = req.body;
 
     if (!studentName || !studentId || !degree) {
-      return res.status(400).json({ error: 'Missing required student/degree fields' });
+      return res.status(400).json({
+        error: 'Missing required student/degree fields',
+      });
     }
 
-    let certificateHash = req.body.certificateHash;
-    let ipfsCid = req.body.ipfsCid;
+    let certificateHash;
+    let ipfsCid;
 
     if (req.file) {
+      // Calculate SHA-256 from the actual certificate file
       certificateHash = computeSHA256(req.file.buffer);
-      ipfsCid = await uploadToIPFS(req.file.buffer, req.file.originalname);
-    } else if (!certificateHash) {
-      // Create deterministic payload hash from student data
+
+      // Upload the original certificate to Pinata
+      ipfsCid = await uploadToIPFS(
+        req.file.buffer,
+        req.file.originalname
+      );
+    } else {
+      // Create a JSON record when no certificate file is provided
       const payloadStr = JSON.stringify({
         studentName,
         studentId,
@@ -65,19 +74,34 @@ async function issueCredential(req, res) {
         graduationYear,
         issueDate: issueDate || new Date().toISOString().split('T')[0],
       });
-      certificateHash = computeSHA256(Buffer.from(payloadStr));
-      ipfsCid = await uploadToIPFS(Buffer.from(payloadStr), `${studentId}-record.json`);
-    } else if (!ipfsCid) {
-      ipfsCid = `Qm${certificateHash.slice(0, 44)}`;
+
+      const payloadBuffer = Buffer.from(payloadStr);
+
+      certificateHash = computeSHA256(payloadBuffer);
+
+      // Upload the actual JSON record to Pinata
+      ipfsCid = await uploadToIPFS(
+        payloadBuffer,
+        `${studentId}-record.json`
+      );
     }
 
+    // Generate a unique credential ID
     const credId = `CRED-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-    const finalInstitution = institution || 'K L Deemed to be University (KLEF)';
-    const finalIssueDate = issueDate || new Date().toISOString().split('T')[0];
 
-    const { contract, provider } = getBlockchainContract();
+    const finalInstitution =
+      institution || 'K L Deemed to be University (KLEF)';
 
-    console.log(`[Backend] Anchoring credential ${credId} to blockchain...`);
+    const finalIssueDate =
+      issueDate || new Date().toISOString().split('T')[0];
+
+    // Connect to Polygon Amoy smart contract
+    const { contract } = getBlockchainContract();
+
+    console.log(
+      `[Backend] Anchoring credential ${credId} to blockchain...`
+    );
+
     const tx = await contract.issueCredential(
       credId,
       studentId,
@@ -92,7 +116,10 @@ async function issueCredential(req, res) {
     );
 
     const receipt = await tx.wait();
-    console.log(`[Backend] Mined in block #${receipt.blockNumber} (tx: ${receipt.hash})`);
+
+    console.log(
+      `[Backend] Mined in block #${receipt.blockNumber} (tx: ${receipt.hash})`
+    );
 
     return res.status(201).json({
       success: true,
@@ -117,6 +144,7 @@ async function issueCredential(req, res) {
     });
   } catch (error) {
     console.error('Error issuing credential:', error);
+
     return res.status(500).json({
       error: error.message || 'Failed to issue credential on-chain',
     });
@@ -132,11 +160,16 @@ async function revokeCredential(req, res) {
     const { reason } = req.body;
 
     if (!id || !reason) {
-      return res.status(400).json({ error: 'Credential ID and revocation reason are required' });
+      return res.status(400).json({
+        error: 'Credential ID and revocation reason are required',
+      });
     }
 
     const { contract } = getBlockchainContract();
-    console.log(`[Backend] Revoking credential ${id} on-chain with reason: ${reason}`);
+
+    console.log(
+      `[Backend] Revoking credential ${id} on-chain with reason: ${reason}`
+    );
 
     const tx = await contract.revokeCredential(id, reason);
     const receipt = await tx.wait();
@@ -151,6 +184,7 @@ async function revokeCredential(req, res) {
     });
   } catch (error) {
     console.error('Error revoking credential:', error);
+
     return res.status(500).json({
       error: error.message || 'Failed to revoke credential on-chain',
     });
@@ -164,10 +198,17 @@ async function getCredentialById(req, res) {
   try {
     const { id } = req.params;
     const { contract } = getBlockchainContract();
+
     const raw = await contract.getCredentialById(id);
-    return res.json({ success: true, credential: formatCredential(raw) });
+
+    return res.json({
+      success: true,
+      credential: formatCredential(raw),
+    });
   } catch (error) {
-    return res.status(404).json({ error: `Credential not found: ${error.message}` });
+    return res.status(404).json({
+      error: `Credential not found: ${error.message}`,
+    });
   }
 }
 
@@ -178,10 +219,17 @@ async function getCredentialByHash(req, res) {
   try {
     const { hash } = req.params;
     const { contract } = getBlockchainContract();
+
     const raw = await contract.getCredentialByHash(hash);
-    return res.json({ success: true, credential: formatCredential(raw) });
+
+    return res.json({
+      success: true,
+      credential: formatCredential(raw),
+    });
   } catch (error) {
-    return res.status(404).json({ error: `No credential anchored with hash ${req.params.hash}` });
+    return res.status(404).json({
+      error: `No credential anchored with hash ${req.params.hash}`,
+    });
   }
 }
 
@@ -191,7 +239,9 @@ async function getCredentialByHash(req, res) {
 async function getAllCredentials(req, res) {
   try {
     const { contract } = getBlockchainContract();
+
     const ids = await contract.getAllCredentialIds();
+
     const list = await Promise.all(
       ids.map(async (id) => {
         try {
@@ -202,9 +252,15 @@ async function getAllCredentials(req, res) {
         }
       })
     );
-    return res.json({ success: true, credentials: list.filter(Boolean) });
+
+    return res.json({
+      success: true,
+      credentials: list.filter(Boolean),
+    });
   } catch (error) {
-    return res.status(500).json({ error: error.message || 'Failed to fetch credentials' });
+    return res.status(500).json({
+      error: error.message || 'Failed to fetch credentials',
+    });
   }
 }
 

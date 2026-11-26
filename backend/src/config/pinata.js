@@ -1,47 +1,59 @@
+
 const axios = require('axios');
 const FormData = require('form-data');
-const crypto = require('crypto');
 
-/**
- * Uploads file buffer to IPFS via Pinata API
- * @param {Buffer} fileBuffer
- * @param {string} fileName
- * @returns {Promise<string>} IPFS CID (Qm... or bafy...)
- */
 async function uploadToIPFS(fileBuffer, fileName = 'certificate.pdf') {
+  if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+    throw new Error('Invalid or empty certificate file.');
+  }
+
   const jwt = process.env.PINATA_JWT;
 
-  // If Pinata JWT is configured, upload to live IPFS
-  if (jwt && jwt.trim().length > 10) {
-    try {
-      const data = new FormData();
-      data.append('file', fileBuffer, { filename: fileName });
+  if (!jwt || !jwt.trim()) {
+    throw new Error('PINATA_JWT is missing. Cannot upload certificate to IPFS.');
+  }
+  if (!Buffer.isBuffer(fileBuffer) || fileBuffer.length === 0) {
+    throw new Error('Invalid or empty certificate file.');
+  }
 
-      const res = await axios.post('https://api.pinata.cloud/pinning/pinFileToIPFS', data, {
-        maxBodyLength: 'Infinity',
+  try {
+    const data = new FormData();
+
+    data.append('file', fileBuffer, {
+      filename: fileName,
+      contentType: 'application/octet-stream',
+    });
+
+    const response = await axios.post(
+      'https://api.pinata.cloud/pinning/pinFileToIPFS',
+      data,
+      {
         headers: {
-          'Content-Type': `multipart/form-data; boundary=${data._boundary}`,
+          ...data.getHeaders(),
           Authorization: `Bearer ${jwt}`,
         },
-      });
+        maxBodyLength: Infinity,
+        timeout: 60000,
+      }
+    );
 
-      return res.data.IpfsHash;
-    } catch (error) {
-      console.error('Pinata IPFS upload error:', error.response?.data || error.message);
-      // Fall through to fallback CID if upload fails
+    const cid = response.data?.IpfsHash;
+
+    if (!cid || typeof cid !== 'string') {
+      throw new Error('Pinata did not return a valid IPFS CID.');
     }
-  }
 
-  // Deterministic CID fallback for local development without active Pinata credentials
-  const hash = crypto.createHash('sha256').update(fileBuffer).digest('hex');
-  // Generate valid-looking 46-char Base58 simulated IPFS CID
-  const b58chars = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
-  let mockCid = 'Qm';
-  for (let i = 0; i < 44; i++) {
-    const charCode = parseInt(hash.substr(i % hash.length, 2), 16) || i;
-    mockCid += b58chars[charCode % b58chars.length];
+    console.log('Certificate uploaded to Pinata:', cid);
+
+    return cid;
+  } catch (error) {
+    console.error(
+      'Pinata upload failed:',
+      error.response?.data || error.message
+    );
+
+    throw new Error('Certificate IPFS upload failed. No fallback CID generated.');
   }
-  return mockCid;
 }
 
 module.exports = {

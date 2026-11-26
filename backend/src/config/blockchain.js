@@ -1,6 +1,5 @@
+
 const { ethers } = require('ethers');
-const path = require('path');
-const fs = require('fs');
 
 // AcademicCredential ABI
 const ABI = [
@@ -24,34 +23,34 @@ let signer = null;
 let contract = null;
 
 function getBlockchainContract() {
-  if (contract) return { provider, signer, contract };
+  if (contract) {
+    return { provider, signer, contract };
+  }
 
-  const rpcUrl = process.env.HARDHAT_RPC_URL || 'http://127.0.0.1:8545';
-  const privateKey = process.env.REGISTRAR_PRIVATE_KEY || '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80';
-  let contractAddress = process.env.CONTRACT_ADDRESS;
+  const rpcUrl = process.env.HARDHAT_RPC_URL;
+  const privateKey = process.env.REGISTRAR_PRIVATE_KEY;
+  const contractAddress = process.env.CONTRACT_ADDRESS;
 
-  // Try reading deployed address from blockchain deployments if available
-  const deploymentPaths = [
-    path.join(__dirname, '../../../blockchain/deployments/localhost.json'),
-    path.join(__dirname, '../../../blockchain/deployments/hardhat.json'),
-  ];
-  for (const dp of deploymentPaths) {
-    if (fs.existsSync(dp)) {
-      try {
-        const data = JSON.parse(fs.readFileSync(dp, 'utf8'));
-        if (data.contractAddress) {
-          contractAddress = data.contractAddress;
-          break;
-        }
-      } catch {
-        // Keep checking
-      }
-    }
+  if (!rpcUrl) {
+    throw new Error("HARDHAT_RPC_URL is missing from environment variables");
+  }
+
+  if (!privateKey) {
+    throw new Error("REGISTRAR_PRIVATE_KEY is missing from environment variables");
+  }
+
+  if (!contractAddress || !ethers.isAddress(contractAddress)) {
+    throw new Error("CONTRACT_ADDRESS is missing or invalid");
   }
 
   provider = new ethers.JsonRpcProvider(rpcUrl);
   signer = new ethers.Wallet(privateKey, provider);
-  contract = new ethers.Contract(contractAddress, ABI, signer);
+
+  contract = new ethers.Contract(
+    ethers.getAddress(contractAddress),
+    ABI,
+    signer
+  );
 
   return { provider, signer, contract };
 }

@@ -53,7 +53,7 @@ app.get('/api/health', async (req, res) => {
 
   const pinataStatus = process.env.PINATA_JWT && process.env.PINATA_JWT.length > 10
     ? 'ACTIVE'
-    : 'FALLBACK_MODE';
+    : 'NOT_CONFIGURED';
 
   res.json({
     status: 'HEALTHY',
@@ -83,6 +83,17 @@ app.get('/', (req, res) => {
       verify: 'POST /api/verification/verify',
     },
   });
+});
+
+// Handle fatal process errors safely
+process.on('uncaughtException', (err) => {
+  console.error('[Backend Uncaught Exception]:', err);
+  process.exit(1);
+});
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[Backend Unhandled Rejection]:', reason);
+  process.exit(1);
 });
 
 app.listen(PORT, () => {
