@@ -301,14 +301,24 @@ export const StudentWallet: React.FC = () => {
                   </div>
                 )}
 
-                <span className="text-[11px] font-mono text-[#dae2fd] break-all block selection:bg-[#FF4696]/30">
-                  {getVerificationUrl(activeShareCred.id, getTargetHost())}
-                </span>
+                {/* Target Verification URL Link */}
+                <div className="bg-[#1E1033] p-2 rounded-lg border border-[#FF4696]/20">
+                  <span className="text-[10px] text-[#cbb8dd] block mb-0.5">Clickable Verification URL:</span>
+                  <a
+                    href={getVerificationUrl(activeShareCred.id, getTargetHost())}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-[11px] font-mono text-[#FF4696] hover:underline break-all inline-flex items-center gap-1 font-semibold"
+                  >
+                    <span>{getVerificationUrl(activeShareCred.id, getTargetHost())}</span>
+                    <ExternalLink className="w-3 h-3 flex-shrink-0" />
+                  </a>
+                </div>
 
                 <p className="text-[10px] text-[#cbb8dd]">
                   {qrNetworkMode === 'wifi'
                     ? `✓ Mobile phones on the same Wi-Fi will open http://${customIp}:5173 directly.`
-                    : '✓ Localhost link for testing on this computer.'}
+                    : '💡 PC Localhost Mode: Click the link above or button below to test directly on this computer. (To scan with a mobile phone, switch to the Phone Scan Wi-Fi tab above).'}
                 </p>
               </div>
 
@@ -341,11 +351,13 @@ export const StudentWallet: React.FC = () => {
                 </div>
 
                 <a
-                  href={`/verifier?id=${activeShareCred.id}`}
+                  href={getVerificationUrl(activeShareCred.id, getTargetHost())}
+                  target="_blank"
+                  rel="noreferrer"
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-xs font-bold text-white hover:brightness-110 transition-all shadow-md"
                 >
                   <ExternalLink className="w-4 h-4" />
-                  <span>Open Directly in Verifier Engine</span>
+                  <span>Open Directly in Verifier Engine (New Tab)</span>
                 </a>
               </div>
             </motion.div>

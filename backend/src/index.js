@@ -85,7 +85,7 @@ app.get('/', (req, res) => {
   });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
+app.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(` Academic Credential Backend API Server Running`);
   console.log(` URL: http://localhost:${PORT}`);
