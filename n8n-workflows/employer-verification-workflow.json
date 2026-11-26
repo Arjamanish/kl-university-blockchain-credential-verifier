@@ -1,0 +1,173 @@
+{
+  "name": "Employer Credential Verification & Fraud Alert Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "verify-credential",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ],
+      "id": "webhook-trigger-01"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:5000/api/verification/verify",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"credentialId\": \"{{ $json.body.credentialId }}\",\n  \"fileHash\": \"{{ $json.body.fileHash }}\"\n}",
+        "options": {
+          "timeout": 5000
+        }
+      },
+      "name": "Query Blockchain & AI Verifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [
+        500,
+        300
+      ],
+      "id": "http-query-verifier"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.verdict }}",
+              "operation": "equal",
+              "value2": "VERIFIED"
+            }
+          ]
+        }
+      },
+      "name": "Is Credential Valid?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        750,
+        300
+      ],
+      "id": "if-valid-check"
+    },
+    {
+      "parameters": {
+        "options": {},
+        "responseCode": 200,
+        "responseData": "={{ $json }}"
+      },
+      "name": "Respond Success to Employer",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        200
+      ],
+      "id": "respond-success"
+    },
+    {
+      "parameters": {
+        "keepOnlySet": false,
+        "values": {
+          "string": [
+            {
+              "name": "alertSubject",
+              "value": "=FRAUD ALERT: {{ $json.verdict }} Credential Audited ({{ $json.credential ? $json.credential.id : 'Unknown' }})"
+            },
+            {
+              "name": "securitySeverity",
+              "value": "CRITICAL"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "name": "Format Security Incident",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        420
+      ],
+      "id": "format-incident"
+    },
+    {
+      "parameters": {
+        "options": {},
+        "responseCode": 400,
+        "responseData": "={\n  \"status\": \"REJECTED\",\n  \"reason\": \"{{ $json.verdict }}\",\n  \"auditId\": \"{{ $json.verificationId }}\",\n  \"riskScore\": {{ $json.aiReport ? $json.aiReport.riskScore : 100 }}\n}"
+      },
+      "name": "Respond Security Flag",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1,
+      "position": [
+        1250,
+        420
+      ],
+      "id": "respond-flag"
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [
+        [
+          {
+            "node": "Query Blockchain & AI Verifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Query Blockchain & AI Verifier": {
+      "main": [
+        [
+          {
+            "node": "Is Credential Valid?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Credential Valid?": {
+      "main": [
+        [
+          {
+            "node": "Respond Success to Employer",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Format Security Incident",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Incident": {
+      "main": [
+        [
+          {
+            "node": "Respond Security Flag",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {}
+}

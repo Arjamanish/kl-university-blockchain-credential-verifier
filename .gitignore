@@ -1,0 +1,59 @@
+# ==========================================
+# VeriTrust Capstone Root .gitignore
+# ==========================================
+
+# Dependencies
+node_modules/
+*/node_modules/
+frontend/node_modules/
+backend/node_modules/
+blockchain/node_modules/
+
+# Python Virtual Environments & Bytecode
+venv/
+*/venv/
+ai-service/venv/
+__pycache__/
+*/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Hardhat & Blockchain Local Artifacts & Cache
+blockchain/cache/
+blockchain/artifacts/
+blockchain/.hardhat_cache/
+artifacts/
+cache/
+
+# Environment Variables & Secrets
+.env
+*/.env
+*.env.local
+*.env.development.local
+*.env.test.local
+*.env.production.local
+
+# Build Outputs
+dist/
+*/dist/
+frontend/dist/
+build/
+*/build/
+
+# Logs & Temporary Files
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE & Editor Specific
+.idea/
+.vscode/*
+!.vscode/tasks.json
+!.vscode/settings.json
+*.swp
+*.swo
