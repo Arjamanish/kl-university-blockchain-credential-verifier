@@ -445,17 +445,6 @@ Anchors a new degree credential onto the EVM smart contract.
 
 ---
 
-## 👨‍💻 Capstone Group Contributors
-
-| Team Member | Roll Number | Capstone Project Role & Contributions |
-| :--- | :--- | :--- |
-| **Lead Developer** | `220003XXXX` | **Project Lead & Blockchain Architect** — Smart contract design, gas optimization, Hardhat RPC deployment. |
-| **Collaborator 2** | `220003XXXX` | **Full-Stack UI/UX Engineer** — React 19, Tailwind CSS v4, Framer Motion animations, mobile responsive views. |
-| **Collaborator 3** | `220003XXXX` | **Backend & Systems Architect** — Express API gateway, IPFS Pinata integration, dual-stack networking. |
-| **Collaborator 4** | `220003XXXX` | **AI Forensics & Machine Learning Engineer** — FastAPI microservice, Error Level Analysis (ELA) and OCR pipeline. |
-
----
-
 ## 📄 License & Academic Attribution
 
 This project is open-source and licensed under the [MIT License](https://opensource.org/licenses/MIT).
