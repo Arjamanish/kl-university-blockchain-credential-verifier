@@ -3,20 +3,38 @@
 
 export const DEFAULT_LAN_IP = '10.123.10.96';
 export const DEFAULT_PORT = '5173';
+export const PRODUCTION_URL = 'https://kl-university-blockchain-credential.vercel.app';
 
+/**
+ * Checks if the app is running on a deployed public cloud environment (e.g. Vercel)
+ */
+export function isHostedEnvironment(): boolean {
+  if (typeof window === 'undefined') return true;
+  const host = window.location.hostname;
+  return host !== 'localhost' && host !== '127.0.0.1' && !host.startsWith('192.168.') && !host.startsWith('10.');
+}
+
+/**
+ * Generates full scannable verification URL
+ * @param credentialId - Academic credential ID (e.g. CRED-2026-8941)
+ * @param customHost - 'cloud' | 'wifi' | 'local' | custom IP host
+ */
 export function getVerificationUrl(credentialId: string, customHost?: string): string {
-  let origin = 'http://localhost:5173';
+  let origin = PRODUCTION_URL;
 
-  if (customHost && customHost.trim()) {
+  const hosted = isHostedEnvironment();
+  const currentOrigin = typeof window !== 'undefined' ? window.location.origin : PRODUCTION_URL;
+
+  if (customHost === 'cloud' || (!customHost && hosted)) {
+    origin = hosted ? currentOrigin : PRODUCTION_URL;
+  } else if (customHost === 'wifi') {
+    origin = `http://${DEFAULT_LAN_IP}:${DEFAULT_PORT}`;
+  } else if (customHost === 'local') {
+    origin = `http://localhost:${DEFAULT_PORT}`;
+  } else if (customHost && customHost.trim()) {
     origin = customHost.startsWith('http') ? customHost.trim() : `http://${customHost.trim()}`;
-  } else if (typeof window !== 'undefined' && window.location.origin) {
-    // If running in browser and already on a network IP, preserve that exact origin
-    if (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-      origin = window.location.origin;
-    } else {
-      // Default to Wi-Fi LAN IP so phones scanning the screen can immediately reach the PC!
-      origin = `http://${DEFAULT_LAN_IP}:${DEFAULT_PORT}`;
-    }
+  } else if (!hosted) {
+    origin = `http://${DEFAULT_LAN_IP}:${DEFAULT_PORT}`;
   }
 
   return `${origin}/verifier?id=${encodeURIComponent(credentialId.trim())}`;
@@ -37,4 +55,3 @@ export function downloadQrCode(credentialId: string, studentName: string, custom
   a.click();
   document.body.removeChild(a);
 }
-

@@ -14,10 +14,11 @@ import {
   Smartphone,
   Laptop,
   Wifi,
+  Globe,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Credential } from '../types';
-import { getVerificationUrl, getQrCodeImageUrl, downloadQrCode, DEFAULT_LAN_IP } from '../lib/qrCode';
+import { getVerificationUrl, getQrCodeImageUrl, downloadQrCode, DEFAULT_LAN_IP, isHostedEnvironment } from '../lib/qrCode';
 
 export const StudentWallet: React.FC = () => {
   const { credentials } = useApp();
@@ -25,7 +26,10 @@ export const StudentWallet: React.FC = () => {
   const [activeShareCred, setActiveShareCred] = useState<Credential | null>(null);
   const [activeProofCred, setActiveProofCred] = useState<Credential | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [qrNetworkMode, setQrNetworkMode] = useState<'wifi' | 'local'>('wifi');
+  const isHosted = isHostedEnvironment();
+  const [qrNetworkMode, setQrNetworkMode] = useState<'cloud' | 'wifi' | 'local'>(
+    isHosted ? 'cloud' : 'wifi'
+  );
   const [customIp, setCustomIp] = useState<string>(DEFAULT_LAN_IP);
   const [showIpEdit, setShowIpEdit] = useState(false);
 
@@ -37,7 +41,9 @@ export const StudentWallet: React.FC = () => {
   const studentProfiles = Array.from(new Set(credentials.map(c => c.studentName))) as string[];
 
   const getTargetHost = () => {
-    return qrNetworkMode === 'wifi' ? `${customIp.trim() || DEFAULT_LAN_IP}:5173` : 'localhost:5173';
+    if (qrNetworkMode === 'cloud') return 'cloud';
+    if (qrNetworkMode === 'wifi') return `${customIp.trim() || DEFAULT_LAN_IP}:5173`;
+    return 'localhost:5173';
   };
 
   const handleCopyVerificationLink = (credId: string) => {
@@ -229,8 +235,20 @@ export const StudentWallet: React.FC = () => {
                 </p>
               </div>
 
-              {/* Network Scan Mode Switch (Wi-Fi for Phones vs Localhost for PC) */}
-              <div className="flex items-center justify-center gap-1.5 p-1 bg-[#1a0c2e] rounded-xl border border-[#FF4696]/20">
+              {/* Network Scan Mode Switch (Global Cloud vs Wi-Fi vs Localhost) */}
+              <div className="flex flex-wrap items-center justify-center gap-1.5 p-1 bg-[#1a0c2e] rounded-xl border border-[#FF4696]/20">
+                <button
+                  type="button"
+                  onClick={() => setQrNetworkMode('cloud')}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    qrNetworkMode === 'cloud'
+                      ? 'bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white shadow-md'
+                      : 'text-[#cbb8dd] hover:text-white'
+                  }`}
+                >
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Live Cloud (Vercel)</span>
+                </button>
                 <button
                   type="button"
                   onClick={() => setQrNetworkMode('wifi')}
@@ -265,8 +283,12 @@ export const StudentWallet: React.FC = () => {
                   className="w-52 h-52 object-contain rounded-lg"
                   loading="eager"
                 />
-                <div className="text-[9px] font-mono text-[#1E1033] font-bold mt-1 tracking-wider">
-                  {qrNetworkMode === 'wifi' ? `MOBILE WI-FI: ${customIp}:5173` : 'LOCALHOST:5173'}
+                <div className="text-[9px] font-mono text-[#1E1033] font-bold mt-1 tracking-wider uppercase">
+                  {qrNetworkMode === 'cloud'
+                    ? `LIVE CLOUD: ${typeof window !== 'undefined' ? window.location.host : 'VERCEL'}`
+                    : qrNetworkMode === 'wifi'
+                    ? `MOBILE WI-FI: ${customIp}:5173`
+                    : 'LOCALHOST:5173'}
                 </div>
               </div>
 
@@ -277,16 +299,18 @@ export const StudentWallet: React.FC = () => {
                     <Wifi className="w-3 h-3" />
                     Target Verification Endpoint:
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowIpEdit(!showIpEdit)}
-                    className="text-[10px] text-[#ff85bb] hover:underline font-mono"
-                  >
-                    {showIpEdit ? 'Hide Config' : 'Change Wi-Fi IP'}
-                  </button>
+                  {qrNetworkMode === 'wifi' && (
+                    <button
+                      type="button"
+                      onClick={() => setShowIpEdit(!showIpEdit)}
+                      className="text-[10px] text-[#ff85bb] hover:underline font-mono"
+                    >
+                      {showIpEdit ? 'Hide Config' : 'Change Wi-Fi IP'}
+                    </button>
+                  )}
                 </div>
 
-                {showIpEdit && (
+                {qrNetworkMode === 'wifi' && showIpEdit && (
                   <div className="pt-1 pb-1">
                     <label className="text-[10px] text-[#cbb8dd] block mb-1">
                       Host PC IPv4 Address:
@@ -316,9 +340,11 @@ export const StudentWallet: React.FC = () => {
                 </div>
 
                 <p className="text-[10px] text-[#cbb8dd]">
-                  {qrNetworkMode === 'wifi'
-                    ? `✓ Mobile phones on the same Wi-Fi will open http://${customIp}:5173 directly.`
-                    : '💡 PC Localhost Mode: Click the link above or button below to test directly on this computer. (To scan with a mobile phone, switch to the Phone Scan Wi-Fi tab above).'}
+                  {qrNetworkMode === 'cloud'
+                    ? '✓ Global Cloud QR: Works on ANY smartphone camera anywhere in the world on mobile data or Wi-Fi!'
+                    : qrNetworkMode === 'wifi'
+                    ? `✓ Local Wi-Fi Mode: Mobile phones on the same Wi-Fi will open http://${customIp}:5173 directly.`
+                    : '💡 PC Localhost Mode: Click the link above or button below to test directly on this computer.'}
                 </p>
               </div>
 

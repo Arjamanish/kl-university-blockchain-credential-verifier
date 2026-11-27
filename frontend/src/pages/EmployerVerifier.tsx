@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
@@ -13,6 +13,9 @@ import {
   RefreshCw,
   Printer,
   Info,
+  QrCode,
+  Camera,
+  Scan,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { VerificationResult } from '../types';
@@ -21,9 +24,13 @@ import { computeSHA256, truncateHash } from '../lib/crypto';
 function extractCleanId(val: string): string {
   if (!val) return '';
   const trimmed = val.trim();
-  if (trimmed.includes('id=')) {
-    const match = trimmed.match(/[?&]id=([^&#\s]+)/);
-    if (match && match[1]) return decodeURIComponent(match[1]).trim();
+  // Match ?id= parameter
+  const match = trimmed.match(/[?&]id=([^&#\s]+)/);
+  if (match && match[1]) return decodeURIComponent(match[1]).trim().toUpperCase();
+  // Match standard CRED-XXXX-XXXX
+  const credMatch = trimmed.match(/(CRED-\d{4}-\d{4})/i);
+  if (credMatch && credMatch[1]) {
+    return credMatch[1].toUpperCase();
   }
   return trimmed;
 }
@@ -32,13 +39,131 @@ export const EmployerVerifier: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { runVerification } = useApp();
 
-  const [inputMode, setInputMode] = useState<'id' | 'file'>('id');
+  const [inputMode, setInputMode] = useState<'id' | 'file' | 'qr'>('id');
   const [credentialId, setCredentialId] = useState('');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [computedHash, setComputedHash] = useState<string>('');
   const [verifying, setVerifying] = useState(false);
   const [activeStep, setActiveStep] = useState<number>(0);
   const [result, setResult] = useState<VerificationResult | null>(null);
+
+  // Camera QR Scanner State
+  const [isCameraActive, setIsCameraActive] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [qrDecoding, setQrDecoding] = useState(false);
+
+  const startCamera = async () => {
+    setCameraError(null);
+    setIsCameraActive(true);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: 'environment' },
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        videoRef.current.play();
+      }
+    } catch {
+      setCameraError('Camera access unavailable or denied. You can select a QR image below or enter ID directly.');
+      setIsCameraActive(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(t => t.stop());
+      videoRef.current.srcObject = null;
+    }
+    setIsCameraActive(false);
+  };
+
+  // Continuous QR scan loop for camera if BarcodeDetector is available
+  useEffect(() => {
+    let animId: number;
+    let isScanning = true;
+
+    if (isCameraActive && 'BarcodeDetector' in window) {
+      try {
+        const detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+        const checkFrame = async () => {
+          if (!isScanning || !videoRef.current || videoRef.current.readyState < 2) {
+            animId = requestAnimationFrame(checkFrame);
+            return;
+          }
+          try {
+            const barcodes = await detector.detect(videoRef.current);
+            if (barcodes.length > 0 && barcodes[0].rawValue) {
+              const clean = extractCleanId(barcodes[0].rawValue);
+              stopCamera();
+              setCredentialId(clean);
+              setInputMode('id');
+              handleVerify({ credentialId: clean });
+              return;
+            }
+          } catch {
+            // Frame skip
+          }
+          animId = requestAnimationFrame(checkFrame);
+        };
+        animId = requestAnimationFrame(checkFrame);
+      } catch {
+        // BarcodeDetector initialization fallback
+      }
+    }
+
+    return () => {
+      isScanning = false;
+      if (animId) cancelAnimationFrame(animId);
+    };
+  }, [isCameraActive]);
+
+  const handleQrImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setQrDecoding(true);
+    try {
+      if ('BarcodeDetector' in window) {
+        try {
+          const detector = new (window as any).BarcodeDetector({ formats: ['qr_code'] });
+          const bitmap = await createImageBitmap(file);
+          const barcodes = await detector.detect(bitmap);
+          if (barcodes.length > 0 && barcodes[0].rawValue) {
+            const clean = extractCleanId(barcodes[0].rawValue);
+            setCredentialId(clean);
+            setInputMode('id');
+            handleVerify({ credentialId: clean });
+            setQrDecoding(false);
+            return;
+          }
+        } catch {
+          // Fallback to API
+        }
+      }
+
+      const formData = new FormData();
+      formData.append('file', file);
+      const res = await fetch('https://api.qrserver.com/v1/read-qr-code/', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json();
+      const qrText = data?.[0]?.symbol?.[0]?.data;
+      if (qrText) {
+        const clean = extractCleanId(qrText);
+        setCredentialId(clean);
+        setInputMode('id');
+        handleVerify({ credentialId: clean });
+      } else {
+        alert('Could not decode QR code from image. Please ensure the QR is clear or enter the ID manually.');
+      }
+    } catch {
+      alert('Failed to read QR image. Please try pasting the Credential ID.');
+    } finally {
+      setQrDecoding(false);
+    }
+  };
 
   // Auto-verify if ?id= query parameter is present (from Student Wallet QR link)
   useEffect(() => {
@@ -139,7 +264,7 @@ export const EmployerVerifier: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#b6c7eb]/10 pb-5">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
             <button
-              onClick={() => setInputMode('id')}
+              onClick={() => { setInputMode('id'); stopCamera(); }}
               className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 inputMode === 'id'
                   ? 'bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white shadow-md'
@@ -147,11 +272,23 @@ export const EmployerVerifier: React.FC = () => {
               }`}
             >
               <Search className="w-4 h-4" />
-              <span>Verify by Credential ID / QR Link</span>
+              <span>Verify by ID / QR Link</span>
             </button>
 
             <button
-              onClick={() => setInputMode('file')}
+              onClick={() => { setInputMode('qr'); startCamera(); }}
+              className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
+                inputMode === 'qr'
+                  ? 'bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white shadow-md'
+                  : 'text-[#8293b5] hover:text-white hover:bg-[#131b2e]'
+              }`}
+            >
+              <QrCode className="w-4 h-4" />
+              <span>Scan QR Code (Camera / Image)</span>
+            </button>
+
+            <button
+              onClick={() => { setInputMode('file'); stopCamera(); }}
               className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                 inputMode === 'file'
                   ? 'bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white shadow-md'
@@ -159,7 +296,7 @@ export const EmployerVerifier: React.FC = () => {
               }`}
             >
               <Upload className="w-4 h-4" />
-              <span>Verify by Document File (PDF/Scan)</span>
+              <span>Verify by Document (PDF/JPG)</span>
             </button>
           </div>
 
@@ -168,6 +305,7 @@ export const EmployerVerifier: React.FC = () => {
             <span className="text-[#8293b5] text-[11px] hidden sm:inline">Try Preset:</span>
             <button
               onClick={() => {
+                stopCamera();
                 setCredentialId('CRED-2026-8941');
                 setInputMode('id');
                 handleVerify({ credentialId: 'CRED-2026-8941' });
@@ -178,6 +316,7 @@ export const EmployerVerifier: React.FC = () => {
             </button>
             <button
               onClick={() => {
+                stopCamera();
                 setCredentialId('CRED-2025-4102');
                 setInputMode('id');
                 handleVerify({ credentialId: 'CRED-2025-4102' });
@@ -188,6 +327,7 @@ export const EmployerVerifier: React.FC = () => {
             </button>
             <button
               onClick={() => {
+                stopCamera();
                 setInputMode('file');
                 setComputedHash('00000badhashmodifieddocumentfake1234567890abcdef');
                 handleVerify({
@@ -203,7 +343,7 @@ export const EmployerVerifier: React.FC = () => {
         </div>
 
         {/* Input Forms */}
-        {inputMode === 'id' ? (
+        {inputMode === 'id' && (
           <div className="flex flex-col sm:flex-row items-center gap-3">
             <div className="relative flex-1 w-full">
               <Search className="w-4 h-4 text-[#8293b5] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -211,7 +351,7 @@ export const EmployerVerifier: React.FC = () => {
                 type="text"
                 value={credentialId}
                 onChange={e => setCredentialId(extractCleanId(e.target.value))}
-                placeholder="Enter Credential ID (e.g. CRED-2026-8941 or paste QR string)"
+                placeholder="Enter Credential ID or paste QR link (e.g. CRED-2026-8941 or https://...)"
                 className="w-full bg-[#131b2e] border border-[#b6c7eb]/20 rounded-xl pl-10 pr-4 py-3 text-xs text-white placeholder-[#8293b5] focus:outline-none focus:border-[#e9c349]"
                 onKeyDown={e => {
                   if (e.key === 'Enter' && credentialId.trim()) handleVerify();
@@ -227,7 +367,131 @@ export const EmployerVerifier: React.FC = () => {
               <span>Verify On-Chain</span>
             </button>
           </div>
-        ) : (
+        )}
+
+        {inputMode === 'qr' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+              {/* Option A: Live Camera Scanner */}
+              <div className="p-6 rounded-2xl bg-[#131b2e]/60 border border-[#b6c7eb]/15 flex flex-col items-center justify-between space-y-4 text-center">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-white flex items-center justify-center gap-2">
+                    <Camera className="w-4 h-4 text-[#FF4696]" />
+                    <span>Live Device Camera Scan</span>
+                  </h4>
+                  <p className="text-xs text-[#8293b5]">
+                    Point your smartphone camera or laptop webcam at any VeriTrust QR code.
+                  </p>
+                </div>
+
+                <div className="w-full max-w-xs h-56 bg-black rounded-2xl overflow-hidden relative border-2 border-[#FF4696]/40 flex items-center justify-center shadow-inner">
+                  {isCameraActive ? (
+                    <>
+                      <video
+                        ref={videoRef}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="w-full h-full object-cover"
+                      />
+                      {/* Animated Laser Scanning Beam */}
+                      <motion.div
+                        className="absolute left-0 right-0 h-0.5 bg-[#FF4696] shadow-[0_0_12px_#FF4696]"
+                        animate={{ top: ['10%', '90%', '10%'] }}
+                        transition={{ repeat: Infinity, duration: 2, ease: 'easeInOut' }}
+                      />
+                      <div className="absolute top-2 right-2 px-2 py-0.5 rounded bg-black/60 text-[10px] font-mono text-[#FF4696] animate-pulse">
+                        SCANNING...
+                      </div>
+                    </>
+                  ) : (
+                    <div className="p-4 text-center space-y-2">
+                      <Scan className="w-12 h-12 text-[#8293b5] mx-auto opacity-40" />
+                      <p className="text-xs text-[#8293b5]">Camera is currently inactive</p>
+                    </div>
+                  )}
+                </div>
+
+                {cameraError && (
+                  <p className="text-xs text-rose-400 bg-rose-950/40 p-2 rounded-lg border border-rose-500/20">
+                    {cameraError}
+                  </p>
+                )}
+
+                <div className="flex gap-2 w-full max-w-xs">
+                  {isCameraActive ? (
+                    <button
+                      type="button"
+                      onClick={stopCamera}
+                      className="w-full py-2.5 rounded-xl bg-rose-500/20 border border-rose-500/40 text-xs font-semibold text-rose-300 hover:bg-rose-500/30 transition-all"
+                    >
+                      Stop Camera
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={startCamera}
+                      className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white text-xs font-bold hover:brightness-110 shadow-md transition-all flex items-center justify-center gap-1.5"
+                    >
+                      <Camera className="w-4 h-4" />
+                      <span>Start Camera Scanner</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Option B: Upload QR Image */}
+              <div className="p-6 rounded-2xl bg-[#131b2e]/60 border border-[#b6c7eb]/15 flex flex-col items-center justify-between space-y-4 text-center">
+                <div className="space-y-1">
+                  <h4 className="text-sm font-semibold text-white flex items-center justify-center gap-2">
+                    <Upload className="w-4 h-4 text-[#e9c349]" />
+                    <span>Upload QR Image / Screenshot</span>
+                  </h4>
+                  <p className="text-xs text-[#8293b5]">
+                    Drop or select a downloaded QR code image to decode and verify automatically.
+                  </p>
+                </div>
+
+                <div className="w-full max-w-xs h-56 border-2 border-dashed border-[#b6c7eb]/20 rounded-2xl flex flex-col items-center justify-center p-4 hover:border-[#e9c349]/50 transition-colors bg-[#0b1326]/40">
+                  <QrCode className="w-12 h-12 text-[#8293b5] mb-2" />
+                  <span className="text-xs text-white font-medium mb-1">
+                    {qrDecoding ? 'Decoding QR Code...' : 'Select QR Code PNG / JPG'}
+                  </span>
+                  <p className="text-[10px] text-[#8293b5] mb-3">Downloaded from Student Wallet</p>
+
+                  <input
+                    type="file"
+                    id="qr-image-upload"
+                    className="hidden"
+                    accept="image/*"
+                    onChange={handleQrImageUpload}
+                    disabled={qrDecoding}
+                  />
+                  <label
+                    htmlFor="qr-image-upload"
+                    className="cursor-pointer px-4 py-2 rounded-xl bg-[#261642] border border-[#FF4696]/40 text-xs font-semibold text-[#FF4696] hover:bg-[#3d1b4d] transition-all"
+                  >
+                    {qrDecoding ? 'Processing...' : 'Browse Image File'}
+                  </label>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCredentialId('CRED-2026-8941');
+                    setInputMode('id');
+                    handleVerify({ credentialId: 'CRED-2026-8941' });
+                  }}
+                  className="text-xs font-mono text-[#e9c349] hover:underline"
+                >
+                  Or simulate scan: Alex Morgan (CRED-2026-8941) ↗
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {inputMode === 'file' && (
           <div className="space-y-4">
             <div className="border-2 border-dashed border-[#b6c7eb]/20 rounded-2xl p-8 text-center bg-[#131b2e]/40 hover:border-[#e9c349]/50 transition-colors">
               <Upload className="w-10 h-10 text-[#8293b5] mx-auto mb-3" />
