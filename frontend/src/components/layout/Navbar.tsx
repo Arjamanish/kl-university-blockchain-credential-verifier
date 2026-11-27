@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { ShieldCheck, Building2, Wallet, Cpu, Menu, X } from 'lucide-react';
+import { ShieldCheck, Building2, Wallet, Cpu, Menu, X, Zap } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 
 export const Navbar: React.FC = () => {
@@ -13,6 +13,7 @@ export const Navbar: React.FC = () => {
     { path: '/admin', label: 'Institution Admin', icon: Building2, tag: 'O4' },
     { path: '/student', label: 'Graduate Wallet', icon: Wallet, tag: 'O2' },
     { path: '/verifier', label: 'Employer Verifier', icon: ShieldCheck, tag: 'O3' },
+    { path: '/audit', label: 'E2E Audit', icon: Zap, tag: 'O1–O5' },
   ];
 
   const closeMobileMenu = () => setMobileMenuOpen(false);
