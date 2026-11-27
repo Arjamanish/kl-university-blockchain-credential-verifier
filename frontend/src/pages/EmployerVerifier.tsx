@@ -517,38 +517,45 @@ export const EmployerVerifier: React.FC = () => {
                 Select Candidate File
               </label>
 
-              {/* Ready-to-Test JPG Certificate Downloads */}
+              {/* Ready-to-Test PDF & JPG Certificate Downloads */}
               <div className="mt-5 pt-4 border-t border-[#b6c7eb]/15 flex flex-wrap items-center justify-center gap-2">
                 <span className="text-[11px] text-[#8293b5] font-semibold w-full text-center">
-                  Click to download official test certificate JPGs:
+                  Click to download official test certificate files:
                 </span>
+                <a
+                  href="/sample_certificates/valid_certificate_alex_morgan.pdf"
+                  download="valid_certificate_alex_morgan.pdf"
+                  className="px-2.5 py-1.5 rounded-lg bg-emerald-950/40 hover:bg-emerald-900/50 text-emerald-300 border border-emerald-500/40 text-[11px] font-mono flex items-center gap-1 transition-all"
+                >
+                  <span>✓ Official PDF (Alex)</span>
+                </a>
                 <a
                   href="/sample_certificates/valid_certificate.jpg"
                   download="valid_certificate_alex_morgan.jpg"
                   className="px-2.5 py-1.5 rounded-lg bg-[#131b2e] hover:bg-[#1a2b48] text-emerald-400 border border-emerald-500/30 text-[11px] font-mono flex items-center gap-1 transition-all"
                 >
-                  <span>✓ Authentic (Alex)</span>
+                  <span>✓ JPG (Alex)</span>
                 </a>
                 <a
-                  href="/sample_certificates/forged_certificate.jpg"
-                  download="forged_certificate_tampered.jpg"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#131b2e] hover:bg-[#1a2b48] text-rose-400 border border-rose-500/30 text-[11px] font-mono flex items-center gap-1 transition-all"
+                  href="/sample_certificates/forged_certificate_tampered.pdf"
+                  download="forged_certificate_tampered.pdf"
+                  className="px-2.5 py-1.5 rounded-lg bg-rose-950/40 hover:bg-rose-900/50 text-rose-300 border border-rose-500/40 text-[11px] font-mono flex items-center gap-1 transition-all"
                 >
-                  <span>⚠ Forged / Tampered (Alex)</span>
+                  <span>⚠ Tampered PDF (Alex)</span>
                 </a>
                 <a
-                  href="/sample_certificates/revoked_certificate_jordan.jpg"
-                  download="revoked_certificate_jordan.jpg"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#131b2e] hover:bg-[#1a2b48] text-amber-400 border border-amber-500/30 text-[11px] font-mono flex items-center gap-1 transition-all"
+                  href="/sample_certificates/revoked_certificate_jordan.pdf"
+                  download="revoked_certificate_jordan.pdf"
+                  className="px-2.5 py-1.5 rounded-lg bg-amber-950/40 hover:bg-amber-900/50 text-amber-300 border border-amber-500/40 text-[11px] font-mono flex items-center gap-1 transition-all"
                 >
-                  <span>✕ Revoked (Jordan)</span>
+                  <span>✕ Revoked PDF (Jordan)</span>
                 </a>
                 <a
-                  href="/sample_certificates/fresh_unissued_certificate.jpg"
-                  download="fresh_unissued_certificate.jpg"
-                  className="px-2.5 py-1.5 rounded-lg bg-[#131b2e] hover:bg-[#1a2b48] text-[#e9c349] border border-[#e9c349]/30 text-[11px] font-mono flex items-center gap-1 transition-all"
+                  href="/sample_certificates/fresh_unissued_certificate_priya.pdf"
+                  download="fresh_unissued_certificate_priya.pdf"
+                  className="px-2.5 py-1.5 rounded-lg bg-[#261642] hover:bg-[#3d1b4d] text-[#FF4696] border border-[#FF4696]/40 text-[11px] font-mono flex items-center gap-1 transition-all"
                 >
-                  <span>+ Fresh Unissued (Priya)</span>
+                  <span>+ Fresh PDF (Priya)</span>
                 </a>
               </div>
 
