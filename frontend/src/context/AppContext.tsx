@@ -92,8 +92,20 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [role, setRole] = useState<Role>('STUDENT');
   const [credentials, setCredentials] = useState<Credential[]>(() => {
-    const saved = localStorage.getItem('veritrust_credentials');
-    return saved ? JSON.parse(saved) : INITIAL_CREDENTIALS;
+    try {
+      const saved = localStorage.getItem('veritrust_credentials');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const savedIds = new Set(parsed.map((c: Credential) => c.id));
+          const missingInitial = INITIAL_CREDENTIALS.filter(c => !savedIds.has(c.id));
+          return [...parsed, ...missingInitial];
+        }
+      }
+    } catch {
+      // Fallback to initial
+    }
+    return INITIAL_CREDENTIALS;
   });
 
   const [systemStatus, setSystemStatus] = useState({
@@ -119,7 +131,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
         const liveCreds = await fetchAllCredentialsApi();
         if (isMounted && liveCreds && liveCreds.length > 0) {
-          setCredentials(liveCreds);
+          setCredentials(prev => {
+            const liveIds = new Set(liveCreds.map(c => c.id));
+            const localOnly = prev.filter(c => !liveIds.has(c.id));
+            const merged = [...localOnly, ...liveCreds];
+            try {
+              localStorage.setItem('veritrust_credentials', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
         }
       }
     };
@@ -133,7 +153,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('veritrust_credentials', JSON.stringify(credentials));
+    try {
+      localStorage.setItem('veritrust_credentials', JSON.stringify(credentials));
+    } catch {}
   }, [credentials]);
 
   const issueCredential = async (
@@ -144,7 +166,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const liveCred = await issueCredentialApi(credData, file);
       if (liveCred) {
-        setCredentials(prev => [liveCred, ...prev.filter(c => c.id !== liveCred.id)]);
+        setCredentials(prev => {
+          const updated = [liveCred, ...prev.filter(c => c.id !== liveCred.id)];
+          try {
+            localStorage.setItem('veritrust_credentials', JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
         return liveCred;
       }
     } catch {
@@ -158,11 +186,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       id: `CRED-2026-${Math.floor(1000 + Math.random() * 9000)}`,
       blockchainTxHash: `0x${randomHex}`,
       blockNumber: systemStatus.lastBlockNumber + Math.floor(1 + Math.random() * 10),
-      issuerAddress: '0x71C84074Fa0D9A95C7cfE83e390311D738F349e5',
+      issuerAddress: '0x5FC8d32690cc91D4c39d9d3abcBD16989F875707',
       status: 'ACTIVE',
     };
 
-    setCredentials(prev => [newCred, ...prev]);
+    setCredentials(prev => {
+      const updated = [newCred, ...prev];
+      try {
+        localStorage.setItem('veritrust_credentials', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     return newCred;
   };
 
@@ -171,19 +205,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       const success = await revokeCredentialApi(id, reason);
       if (success) {
-        setCredentials(prev =>
-          prev.map(c => {
+        setCredentials(prev => {
+          const updated = prev.map(c => {
             if (c.id === id) {
               return {
                 ...c,
-                status: 'REVOKED',
+                status: 'REVOKED' as const,
                 revocationReason: reason,
                 revokedAt: new Date().toISOString().split('T')[0],
               };
             }
             return c;
-          })
-        );
+          });
+          try {
+            localStorage.setItem('veritrust_credentials', JSON.stringify(updated));
+          } catch {}
+          return updated;
+        });
         return true;
       }
     } catch {
@@ -192,20 +230,24 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // 2. Offline fallback
     let found = false;
-    setCredentials(prev =>
-      prev.map(c => {
+    setCredentials(prev => {
+      const updated = prev.map(c => {
         if (c.id === id) {
           found = true;
           return {
             ...c,
-            status: 'REVOKED',
+            status: 'REVOKED' as const,
             revocationReason: reason,
             revokedAt: new Date().toISOString().split('T')[0],
           };
         }
         return c;
-      })
-    );
+      });
+      try {
+        localStorage.setItem('veritrust_credentials', JSON.stringify(updated));
+      } catch {}
+      return updated;
+    });
     return found;
   };
 

@@ -11,6 +11,8 @@ import {
   Search,
   Upload,
   Binary,
+  Wallet,
+  ExternalLink,
 } from 'lucide-react';
 import { useApp } from '../context/AppContext';
 import type { Credential } from '../types';
@@ -414,13 +416,34 @@ export const AdminPortal: React.FC = () => {
                   <p className="text-[11px] font-mono text-[#8293b5]">
                     Tx Hash: {truncateHash(issueSuccess.blockchainTxHash, 14, 10)} (Block #{issueSuccess.blockNumber})
                   </p>
-                  <div className="pt-2">
+                  <div className="pt-3 flex flex-wrap gap-2.5">
                     <button
-                      onClick={() => setActiveTab('registry')}
-                      className="px-3 py-1.5 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/30"
+                      onClick={() => {
+                        setActiveTab('registry');
+                        setStatusFilter('ALL');
+                        setSearchQuery('');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#FF4696] to-[#cf1c6b] text-white text-xs font-bold hover:brightness-110 shadow-md transition-all flex items-center gap-1.5 cursor-pointer"
                     >
-                      View in Registry Table
+                      <Table className="w-3.5 h-3.5" />
+                      <span>View in Registry Table ➔</span>
                     </button>
+                    <a
+                      href="/wallet"
+                      className="px-3.5 py-2 rounded-xl bg-[#261642] border border-[#FF4696]/40 text-xs font-semibold text-[#FF4696] hover:bg-[#3d1b4d] transition-all flex items-center gap-1.5"
+                    >
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>Open in Student Wallet ➔</span>
+                    </a>
+                    <a
+                      href={`/verifier?id=${issueSuccess.id}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="px-3.5 py-2 rounded-xl bg-[#131b2e] border border-[#b6c7eb]/20 text-xs font-semibold text-[#e9c349] hover:bg-[#1a2b48] transition-all flex items-center gap-1.5"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      <span>Verify Directly ↗</span>
+                    </a>
                   </div>
                 </div>
               </div>

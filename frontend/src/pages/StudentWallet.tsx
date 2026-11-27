@@ -22,7 +22,7 @@ import { getVerificationUrl, getQrCodeImageUrl, downloadQrCode, DEFAULT_LAN_IP, 
 
 export const StudentWallet: React.FC = () => {
   const { credentials } = useApp();
-  const [selectedStudent, setSelectedStudent] = useState<string>('Alex Morgan');
+  const [selectedStudent, setSelectedStudent] = useState<string>('ALL');
   const [activeShareCred, setActiveShareCred] = useState<Credential | null>(null);
   const [activeProofCred, setActiveProofCred] = useState<Credential | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
